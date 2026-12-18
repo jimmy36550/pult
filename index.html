@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang='ru'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<meta name='theme-color' content='#14224a'>
+<title>Пульт платы и погода</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,sans-serif;color:#fff;background:#14224a;text-align:center}
+#back{position:fixed;inset:0;z-index:-2;background:linear-gradient(#0b1330,#2a3a70)}
+#fx{position:fixed;inset:0;z-index:-1;pointer-events:none}
+main{max-width:420px;margin:0 auto;padding:16px 14px 30px}
+h1{margin:0;font-size:22px;font-weight:500}
+#date{opacity:.8;margin-top:2px}
+#date::first-letter{text-transform:uppercase}
+#clock{font-size:46px;font-weight:300;letter-spacing:2px;font-variant-numeric:tabular-nums}
+#icon{width:140px;height:140px;margin:0 auto}
+svg.wx{width:100%;height:100%;overflow:visible}
+#temp{font-size:84px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#text{font-size:21px;margin-top:6px}
+#feel{opacity:.8}
+.card{margin-top:14px;padding:12px 14px;border-radius:20px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.13);animation:up .7s ease both}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.grid .card{margin:0}
+small{display:block;opacity:.7;font-size:13px;margin-bottom:2px}
+.grid b{font-size:18px;white-space:nowrap}
+.arrow{display:inline-block;transition:transform 1s}
+.head{display:flex;justify-content:space-between;font-size:14px;min-height:20px}
+#chart{display:block;width:100%;touch-action:pan-y}
+#chart text{fill:#fff;font-size:11px}
+#chart .hour{opacity:.65}
+.line{stroke-dasharray:1000;stroke-dashoffset:1000;animation:draw 1.8s ease forwards}
+.area{opacity:0;animation:appear 1s .9s forwards}
+.day{display:flex;align-items:center;padding:4px 0}
+.day span{flex:1;text-align:left}
+.day svg{width:38px;height:38px;margin-right:14px}
+.day b{min-width:104px;text-align:right}
+#state{opacity:.8;font-size:14px;margin:14px 0 8px}
+button{font-size:18px;font-weight:600;padding:12px 30px;border:0;border-radius:30px;background:#fff;color:#1b2a55;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:transform .15s}
+button:active{transform:scale(.93)}
+#spin{display:inline-block}
+.busy #spin{animation:spin .8s linear infinite}
+.rays{transform-origin:50px 50px;animation:spin 20s linear infinite}
+.drift{animation:drift 4s ease-in-out infinite alternate}
+.glow{animation:glow 3s ease-in-out infinite alternate}
+.fall{animation:fall 1.35s linear infinite both}
+.flash{animation:flash 2.2s infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes drift{from{transform:translateX(-4px)}to{transform:translateX(4px)}}
+@keyframes glow{to{filter:drop-shadow(0 0 9px #fff6b0)}}
+@keyframes fall{0%{transform:translateY(-6px);opacity:0}30%{opacity:1}100%{transform:translateY(14px);opacity:0}}
+@keyframes flash{0%,40%,60%,100%{opacity:1}45%,55%{opacity:.15}}
+@keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes appear{to{opacity:1}}
+.bd{display:flex;align-items:center;gap:12px;text-align:left}
+.bt{flex:1;min-width:0}
+.bt b{display:block;font-size:17px}
+.bt small{margin:2px 0 0}
+#bsub.warn{color:#ffd54a;opacity:1}
+#binfo{font-size:13px;opacity:.7;margin-top:10px;text-align:left}
+#lamp{width:46px;height:46px;border-radius:50%;flex:none;background:rgba(255,255,255,.12);border:2px dashed rgba(255,255,255,.3);transition:all .3s}
+#lamp.off{background:rgba(10,20,50,.6);border:2px solid rgba(255,255,255,.25)}
+#lamp.on{background:#4aa8ff;border:2px solid #bfe0ff;box-shadow:0 0 24px 8px rgba(74,168,255,.65);animation:lamp 2.4s ease-in-out infinite alternate}
+@keyframes lamp{to{box-shadow:0 0 34px 12px rgba(74,168,255,.45)}}
+.sw{width:72px;height:42px;border-radius:21px;padding:0;position:relative;flex:none;background:rgba(255,255,255,.28);box-shadow:none;transition:background .2s}
+.sw i{position:absolute;top:4px;left:4px;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .2s}
+.sw[aria-checked=true]{background:#4aa8ff}
+.sw[aria-checked=true] i{transform:translateX(30px)}
+.sw:disabled{opacity:.35}
+.sw.wait i{animation:blink .7s ease-in-out infinite alternate}
+@keyframes blink{to{opacity:.45}}
+#board{margin-bottom:18px}
+#codeform{display:flex;gap:8px;margin-top:12px}
+#code{flex:1;min-width:0;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.25);color:#fff}
+#codeok{padding:10px 16px;font-size:15px}
+.lnk{background:none;box-shadow:none;border-radius:0;padding:8px 0 0;font-size:12px;font-weight:400;color:#fff;opacity:.55;text-decoration:underline}
+#love{margin-top:26px;padding:6px 8px 4px}
+.lv1{font-size:20px;font-weight:600}
+.lv2{margin-top:6px;font-size:15px;opacity:.85;line-height:1.4}
+.heart{display:inline-block;animation:beat 1.6s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}45%{transform:scale(1.18)}}
+</style>
+</head>
+<body>
+<div id='back'></div>
+<canvas id='fx'></canvas>
+<main>
+<div class='card' id='board'>
+<div class='bd'>
+<div id='lamp'></div>
+<div class='bt'><b id='bst'>Подключаюсь к серверу…</b><small id='bsub'></small></div>
+<button id='sw' class='sw' role='switch' aria-checked='false' aria-label='Светодиод платы' disabled><i></i></button>
+</div>
+<div id='binfo'></div>
+<button id='forget' class='lnk' hidden>Сменить код платы</button>
+</div>
+<h1>Череповец</h1>
+<div id='date'></div>
+<div id='clock'></div>
+<div id='icon'></div>
+<div id='temp'>…</div>
+<div id='text'>Загружаю погоду</div>
+<div id='feel'></div>
+<div class='grid'>
+<div class='card'><small>Ветер</small><b id='wind'>—</b></div>
+<div class='card'><small>Влажность</small><b id='hum'>—</b></div>
+<div class='card'><small>Давление</small><b id='pres'>—</b></div>
+<div class='card'><small>Восход и закат</small><b id='sun'>—</b></div>
+</div>
+<div class='card'><div class='head'><span>Температура на 24 часа</span><b id='pick'></b></div><svg id='chart' viewBox='0 0 340 170'></svg></div>
+<div class='card' id='days'></div>
+<p id='state'></p>
+<button id='btn'><span id='spin'>↻</span> <span id='label'>Обновить</span></button>
+<div id='love'><div class='lv1'>Ева, я тебя люблю <span class='heart'>❤️</span></div><div class='lv2'>Одевайся теплее и не забудь покушать и выпить таблеточки</div></div>
+</main>
+<script>
+const API = 'https://api.open-meteo.com/v1/forecast?latitude=59.13&longitude=37.90'
+  + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,is_day'
+  + '&hourly=temperature_2m'
+  + '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset'
+  + '&wind_speed_unit=ms&timezone=Europe%2FMoscow&forecast_days=3';
+const TZ = 'Europe/Moscow';
+const NAMES = {0:'Ясно',1:'Малооблачно',2:'Переменная облачность',3:'Пасмурно',45:'Туман',48:'Туман с изморозью',51:'Лёгкая морось',53:'Морось',55:'Сильная морось',56:'Ледяная морось',57:'Ледяная морось',61:'Небольшой дождь',63:'Дождь',65:'Сильный дождь',66:'Ледяной дождь',67:'Ледяной дождь',71:'Небольшой снег',73:'Снег',75:'Сильный снег',77:'Снежная крупа',80:'Небольшой ливень',81:'Ливень',82:'Сильный ливень',85:'Снегопад',86:'Сильный снегопад',95:'Гроза',96:'Гроза с градом',99:'Гроза с градом'};
+const $ = id => document.getElementById(id);
+const deg = t => { const r = Math.round(t); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r) + '°'; };
+const kind = c => c <= 1 ? 'clear' : c === 2 ? 'partly' : c === 3 ? 'cloud' : c <= 48 ? 'fog' : c <= 67 ? 'rain' : c <= 77 ? 'snow' : c <= 82 ? 'rain' : c <= 86 ? 'snow' : 'storm';
+
+const tick = () => {
+  const now = new Date();
+  $('clock').textContent = now.toLocaleTimeString('ru-RU', {timeZone: TZ});
+  $('date').textContent = now.toLocaleDateString('ru-RU', {timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long'});
+};
+tick();
+setInterval(tick, 250);
+
+const icon = (code, day) => {
+  const k = kind(code);
+  const rays = [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<line x1="50" y1="13" x2="50" y2="21" transform="rotate(${a} 50 50)"/>`).join('');
+  const sky = day
+    ? `<g class="rays" stroke="#ffd54a" stroke-width="5" stroke-linecap="round">${rays}</g><circle cx="50" cy="50" r="19" fill="#ffd54a"/>`
+    : '<path class="glow" d="M58 22a30 30 0 1 0 22 46a25 25 0 0 1-22-46z" fill="#f6f0c4"/>';
+  const cloud = (dy, fill) => `<g transform="translate(0 ${dy})"><path class="drift" fill="${fill}" d="M28 72a16 16 0 0 1 1-32a22 22 0 0 1 42-3a18 18 0 0 1 2 35z"/></g>`;
+  const fall = shape => [32, 50, 68].map((x, i) => `<g class="fall" style="animation-delay:${i * 0.45}s">${shape(x)}</g>`).join('');
+  let s;
+  if (k === 'clear') s = sky;
+  else if (k === 'partly') s = `<g transform="translate(30 -12) scale(.7)">${sky}</g>` + cloud(8, '#eef4fb');
+  else if (k === 'cloud') s = `<g transform="translate(26 -14) scale(.7)">${cloud(0, '#b9c7d8')}</g>` + cloud(8, '#eef4fb');
+  else if (k === 'fog') s = cloud(-8, '#e3eaf3') + [74, 86].map((y, i) => `<line class="drift" style="animation-delay:-${i * 2}s" x1="22" y1="${y}" x2="78" y2="${y}" stroke="#dbe4ee" stroke-width="5" stroke-linecap="round"/>`).join('');
+  else if (k === 'rain') s = cloud(-10, '#dbe6f2') + fall(x => `<line x1="${x}" y1="70" x2="${x - 4}" y2="81" stroke="#7fc4ff" stroke-width="5" stroke-linecap="round"/>`);
+  else if (k === 'snow') s = cloud(-10, '#eef4fb') + fall(x => `<path d="M0-6V6M-5-3L5 3M-5 3L5-3" transform="translate(${x} 77)" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`);
+  else s = cloud(-10, '#aab6c8') + '<polygon class="flash" points="52,58 39,80 49,80 43,97 65,71 54,71 61,58" fill="#ffd54a"/>';
+  return `<svg class="wx" viewBox="0 0 100 100">${s}</svg>`;
+};
+
+const canvas = $('fx'), ctx = canvas.getContext('2d');
+let drops = [], mode = 'none', last = 0;
+const resize = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
+addEventListener('resize', resize);
+resize();
+const setFx = m => {
+  if (m === mode) return;
+  mode = m;
+  const n = {snow: 90, rain: 100, stars: 70, none: 0}[m];
+  drops = Array.from({length: n}, () => ({x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 2 + 1, v: Math.random() + .5, p: Math.random() * 6}));
+};
+const draw = t => {
+  const dt = Math.min(3, (t - last) / 16.7);
+  last = t;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const d of drops) {
+    if (mode === 'rain') {
+      d.y += d.v * 9 * dt;
+      ctx.strokeStyle = 'rgba(190,220,255,.45)';
+      ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 2, d.y + 12); ctx.stroke();
+    } else {
+      let a = .75;
+      if (mode === 'snow') { d.y += d.v * dt; d.x += Math.sin(t / 1000 + d.p) * .4 * dt; }
+      else a = .2 + .6 * Math.abs(Math.sin(t / 900 + d.p));
+      ctx.fillStyle = `rgba(255,255,255,${a})`;
+      ctx.beginPath(); ctx.arc(d.x, d.y, mode === 'snow' ? d.r : d.r * .7, 0, 7); ctx.fill();
+    }
+    if (d.y > canvas.height) { d.y = -12; d.x = Math.random() * canvas.width; }
+  }
+  requestAnimationFrame(draw);
+};
+requestAnimationFrame(draw);
+
+const countUp = to => {
+  const start = performance.now();
+  const step = t => {
+    const k = Math.max(0, Math.min(1, (t - start) / 900));
+    $('temp').textContent = deg(to - 9 * Math.pow(1 - k, 3));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+};
+
+let points = [];
+const chart = (times, temps) => {
+  const W = 340, H = 170, top = 30, bottom = 24, n = temps.length;
+  const lo = Math.min(...temps) - 1, hi = Math.max(...temps) + 1;
+  const x = i => 12 + i * (W - 24) / (n - 1);
+  const y = v => top + (hi - v) / (hi - lo) * (H - top - bottom);
+  let line = `M${x(0)} ${y(temps[0])}`;
+  for (let i = 1; i < n; i++) {
+    const m = (x(i - 1) + x(i)) / 2;
+    line += ` C${m} ${y(temps[i - 1])} ${m} ${y(temps[i])} ${x(i)} ${y(temps[i])}`;
+  }
+  let s = '<defs><linearGradient id="grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd54a" stop-opacity=".45"/><stop offset="1" stop-color="#ffd54a" stop-opacity="0"/></linearGradient></defs>';
+  if (lo < 0 && hi > 0) s += `<line x1="12" x2="${W - 12}" y1="${y(0)}" y2="${y(0)}" stroke="#9fd3ff" stroke-dasharray="4 4" opacity=".7"/>`;
+  s += `<path class="area" fill="url(#grad)" d="${line} L${x(n - 1)} ${H - bottom} L${x(0)} ${H - bottom}Z"/>`;
+  s += `<path class="line" pathLength="1000" fill="none" stroke="#ffd54a" stroke-width="3" stroke-linecap="round" d="${line}"/>`;
+  for (let i = 0; i < n; i += 4) {
+    const a = i ? 'middle' : 'start';
+    s += `<circle cx="${x(i)}" cy="${y(temps[i])}" r="3.5" fill="#fff"/><text x="${x(i)}" y="${y(temps[i]) - 9}" text-anchor="${a}">${deg(temps[i])}</text><text class="hour" x="${x(i)}" y="${H - 6}" text-anchor="${a}">${times[i].slice(11, 16)}</text>`;
+  }
+  s += `<line id="mark" y1="${top - 8}" y2="${H - bottom}" stroke="#fff" opacity="0"/><circle id="dot" r="5" fill="#ffd54a" stroke="#fff" stroke-width="2" opacity="0"/>`;
+  $('chart').innerHTML = s;
+  $('pick').textContent = '';
+  points = temps.map((t, i) => ({x: x(i), y: y(t), t: deg(t), h: times[i].slice(11, 16)}));
+};
+const pick = e => {
+  if (!points.length) return;
+  const box = $('chart').getBoundingClientRect();
+  const px = (e.clientX - box.left) / box.width * 340;
+  const p = points[Math.max(0, Math.min(points.length - 1, Math.round((px - 12) / (316 / (points.length - 1)))))];
+  const mark = $('mark'), dot = $('dot');
+  mark.setAttribute('x1', p.x); mark.setAttribute('x2', p.x); mark.setAttribute('opacity', '.6');
+  dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y); dot.setAttribute('opacity', '1');
+  $('pick').textContent = p.h + '  ' + p.t;
+};
+$('chart').addEventListener('pointerdown', pick);
+$('chart').addEventListener('pointermove', pick);
+
+const show = d => {
+  const c = d.current, day = c.is_day === 1, k = kind(c.weather_code);
+  const calm = k === 'clear' || k === 'partly';
+  $('back').style.background = `linear-gradient(${day ? (calm ? '#1c66c4,#5aa6e6' : '#34496a,#6d829c') : (calm ? '#070d26,#27366b' : '#111830,#35425f')})`;
+  setFx(k === 'snow' ? 'snow' : k === 'rain' || k === 'storm' ? 'rain' : !day && calm ? 'stars' : 'none');
+  $('icon').innerHTML = icon(c.weather_code, day);
+  countUp(c.temperature_2m);
+  $('text').textContent = NAMES[c.weather_code] || 'Погода';
+  $('feel').textContent = 'Ощущается как ' + deg(c.apparent_temperature);
+  const dirs = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
+  $('wind').innerHTML = `${c.wind_speed_10m.toFixed(1)} м/с <span class="arrow" style="transform:rotate(${c.wind_direction_10m + 180}deg)">↑</span> ${dirs[Math.round(c.wind_direction_10m / 45) % 8]}`;
+  $('hum').textContent = c.relative_humidity_2m + ' %';
+  $('pres').textContent = Math.round(c.surface_pressure * 0.750062) + ' мм рт. ст.';
+  $('sun').textContent = d.daily.sunrise[0].slice(11) + ' – ' + d.daily.sunset[0].slice(11);
+  const from = Math.max(0, d.hourly.time.findIndex(t => t.slice(0, 13) >= c.time.slice(0, 13)));
+  chart(d.hourly.time.slice(from, from + 24), d.hourly.temperature_2m.slice(from, from + 24));
+  $('days').innerHTML = ['Сегодня', 'Завтра', 'Послезавтра'].map((name, i) =>
+    `<div class="day"><span>${name}</span>${icon(d.daily.weather_code[i], true)}<b>${deg(d.daily.temperature_2m_min[i])} … ${deg(d.daily.temperature_2m_max[i])}</b></div>`).join('');
+};
+
+let busy = false, loaded = 0;
+const load = async () => {
+  if (busy) return;
+  busy = true;
+  $('btn').classList.add('busy');
+  $('label').textContent = 'Обновляю…';
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+  try {
+    const [r] = await Promise.all([fetch(API, {cache: 'no-store', signal: stop.signal}), new Promise(done => setTimeout(done, 800))]);
+    if (!r.ok) throw new Error(r.status);
+    show(await r.json());
+    loaded = Date.now();
+    $('state').textContent = 'Обновлено в ' + new Date().toLocaleTimeString('ru-RU', {timeZone: TZ});
+  } catch (e) {
+    $('state').textContent = 'Не удалось обновить. Проверьте интернет на телефоне.';
+  }
+  clearTimeout(timer);
+  $('btn').classList.remove('busy');
+  $('label').textContent = 'Обновить';
+  busy = false;
+};
+$('btn').addEventListener('click', load);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loaded > 300000) load(); });
+setInterval(load, 600000);
+load();
+</script>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  try {
+    // Код платы (секретное имя комнаты на сервере) в файле не хранится.
+    // Он берётся из ссылки после знака # или вводится один раз и запоминается в телефоне.
+    const CODE = /^[A-Za-z0-9_-]{6,64}$/;
+    const readCode = () => {
+      let h = '';
+      try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+      if (CODE.test(h)) { try { localStorage.setItem('room', h); } catch (e) {} return h; }
+      try { const s = localStorage.getItem('room'); if (s && CODE.test(s)) return s; } catch (e) {}
+      return '';
+    };
+    const ROOM = readCode();
+    addEventListener('hashchange', () => location.reload());
+    if (!ROOM) {
+      el('bst').textContent = 'Введите код платы';
+      el('bsub').textContent = 'Он стоит в ссылке после знака #. Вставьте его сюда:';
+      const f = document.createElement('form');
+      f.id = 'codeform';
+      f.innerHTML = "<input id='code' autocomplete='off' autocapitalize='off' spellcheck='false' placeholder='esp-c3-…'><button id='codeok'>Сохранить</button>";
+      el('binfo').appendChild(f);
+      f.addEventListener('submit', e => {
+        e.preventDefault();
+        const v = el('code').value.trim();
+        if (!CODE.test(v)) { el('bsub').textContent = 'Код не подходит. Проверьте и вставьте ещё раз.'; return; }
+        try { localStorage.setItem('room', v); } catch (err) {}
+        history.replaceState(null, '', '#' + v);
+        location.reload();
+      });
+      return;
+    }
+    const BROKERS = [
+      {name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt'},
+      {name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt'}
+    ];
+    const T_STATUS = ROOM + '/status', T_STATE = ROOM + '/state', T_SET = ROOM + '/led/set';
+    const enc = new TextEncoder(), dec = new TextDecoder();
+    const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+    const varlen = n => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n) d |= 128; o.push(d); } while (n); return o; };
+    const pkt = (hdr, body) => Uint8Array.from([hdr, ...varlen(body.length), ...body]);
+    const cid = 'pult-' + Math.random().toString(16).slice(2, 10);
+    const t0 = Date.now();
+    const links = BROKERS.map((b, i) => ({b, i, ws: null, up: false, buf: new Uint8Array(0), lastRx: 0, lastPing: 0, openedAt: 0, wait: 2000, timer: 0, status: null, state: null, stateAt: 0}));
+    let pending = null, note = '';
+
+    const send = (L, data) => { try { if (L.ws && L.ws.readyState === 1) L.ws.send(data); } catch (e) {} };
+
+    const drop = L => {
+      clearTimeout(L.timer);
+      const ws = L.ws;
+      L.ws = null; L.up = false; L.status = null; L.state = null; L.buf = new Uint8Array(0);
+      if (ws) { ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; try { ws.close(); } catch (e) {} }
+      L.timer = setTimeout(() => open(L), L.wait);
+      L.wait = Math.min(L.wait * 1.6, 30000);
+      render();
+    };
+
+    const open = L => {
+      clearTimeout(L.timer);
+      let ws;
+      try { ws = new WebSocket(L.b.url, 'mqtt'); } catch (e) { return drop(L); }
+      ws.binaryType = 'arraybuffer';
+      L.ws = ws; L.openedAt = L.lastRx = L.lastPing = Date.now();
+      ws.onopen = () => ws.send(pkt(0x10, [0, 4, 77, 81, 84, 84, 4, 2, 0, 30, ...str(cid)]));
+      ws.onmessage = e => feed(L, new Uint8Array(e.data));
+      ws.onclose = () => { if (L.ws === ws) drop(L); };
+      ws.onerror = () => {};
+    };
+
+    // WebSocket может отдать пакет по частям или сразу несколько - собираем
+    const feed = (L, chunk) => {
+      const b = new Uint8Array(L.buf.length + chunk.length);
+      b.set(L.buf); b.set(chunk, L.buf.length);
+      let p = 0;
+      for (;;) {
+        if (b.length - p < 2) break;
+        let len = 0, mul = 1, i = p + 1, ok = false;
+        while (i < b.length && i < p + 5) { const c = b[i++]; len += (c & 127) * mul; mul *= 128; if (!(c & 128)) { ok = true; break; } }
+        if (!ok) { if (i - p >= 5) return drop(L); break; }
+        if (b.length - i < len) break;
+        handle(L, b[p], b.subarray(i, i + len));
+        if (!L.ws) return;
+        p = i + len;
+      }
+      L.buf = b.subarray(p);
+    };
+
+    const handle = (L, hdr, body) => {
+      L.lastRx = Date.now();
+      const type = hdr >> 4;
+      if (type === 2) {                       // ответ сервера на подключение
+        if (body[1] !== 0) return drop(L);
+        L.up = true; L.wait = 2000;
+        send(L, pkt(0x82, [0, 1, ...str(T_STATUS), 0, ...str(T_STATE), 0]));
+        render();
+      } else if (type === 3) {                // сообщение
+        const qos = (hdr >> 1) & 3, tl = (body[0] << 8) | body[1];
+        const topic = dec.decode(body.subarray(2, 2 + tl));
+        const text = dec.decode(body.subarray(2 + tl + (qos ? 2 : 0)));
+        if (topic === T_STATUS) L.status = text;
+        else if (topic === T_STATE) {
+          try { L.state = JSON.parse(text); } catch (e) { return; }
+          L.stateAt = Date.now(); note = '';
+        }
+        render();
+      }
+    };
+
+    const active = () => links.filter(L => L.up && L.status === 'online').sort((a, b) => b.stateAt - a.stateAt)[0] || null;
+    const wifiText = r => r > -55 ? 'отличный' : r > -67 ? 'хороший' : r > -78 ? 'слабый' : 'очень слабый';
+    const upText = s => {
+      s = Math.floor(s);
+      const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+      return d ? `${d} д ${h} ч` : h ? `${h} ч ${m} мин` : m ? `${m} мин` : `${s} с`;
+    };
+
+    function render() {
+      const A = active(), upN = links.filter(L => L.up).length, S = A && A.state;
+      if (pending && S && (S.led === 1) === pending.want) pending = null;
+      let title, sub = '', info = '', lamp = '', on = false;
+      if (!upN) {
+        if (Date.now() - t0 < 8000) title = 'Подключаюсь к серверу…';
+        else { title = 'Нет связи с сервером'; sub = 'Проверьте интернет на телефоне. Пробую снова…'; }
+      } else if (!A) {
+        title = 'Плата не в сети';
+        sub = 'Проверьте питание и домашний Wi-Fi. Серверов на связи: ' + upN + ' из ' + links.length;
+      } else if (!S) {
+        title = 'Плата в сети'; sub = 'Получаю данные…';
+      } else {
+        on = pending ? pending.want : S.led === 1;
+        lamp = on ? 'on' : 'off';
+        title = 'Плата в сети';
+        sub = pending ? 'Отправляю команду…' : note || ('Светодиод ' + (on ? 'горит' : 'погашен'));
+        const kb = Math.round(S.heap / 1024);
+        info = `Wi-Fi: ${wifiText(S.rssi)} · работает ${upText(S.up + (Date.now() - A.stateAt) / 1000)} · память ${kb} КБ · сервер ${A.b.name}`;
+      }
+      el('bst').textContent = title;
+      el('bsub').textContent = sub;
+      el('bsub').className = note && !pending ? 'warn' : '';
+      el('binfo').textContent = info;
+      el('lamp').className = lamp;
+      const sw = el('sw');
+      sw.disabled = !S;
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+      sw.className = 'sw' + (pending ? ' wait' : '');
+    }
+
+    el('sw').addEventListener('click', () => {
+      const A = active();
+      if (!A || !A.state) return;
+      const want = !(pending ? pending.want : A.state.led === 1);
+      note = '';
+      const data = pkt(0x30, [...str(T_SET), ...enc.encode(want ? '1' : '0')]);
+      links.forEach(L => { if (L.up) send(L, data); });
+      const mine = pending = {want};
+      render();
+      setTimeout(() => { if (pending === mine) { pending = null; note = 'Плата не ответила. Попробуйте ещё раз.'; render(); } }, 6000);
+    });
+
+    const check = () => {
+      const now = Date.now();
+      for (const L of links) {
+        if (!L.ws) continue;
+        if (!L.up) { if (now - L.openedAt > 10000) drop(L); continue; }
+        if (now - L.lastRx > 45000) { drop(L); continue; }
+        if (now - L.lastPing > 15000) { L.lastPing = now; send(L, Uint8Array.of(0xC0, 0)); }
+      }
+    };
+    const reconnect = () => { check(); for (const L of links) if (!L.ws) { L.wait = 2000; open(L); } };
+    setInterval(check, 3000);
+    setInterval(render, 1000);
+    addEventListener('online', reconnect);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reconnect(); });
+    el('btn').addEventListener('click', reconnect);
+    el('forget').hidden = false;
+    el('forget').addEventListener('click', () => {
+      try { localStorage.removeItem('room'); } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search);
+      location.reload();
+    });
+    links.forEach(open);
+    render();
+  } catch (e) {
+    el('bst').textContent = 'Не удалось запустить пульт';
+    el('bsub').textContent = String(e);
+  }
+})();
+</script>
+</body>
+</html>
